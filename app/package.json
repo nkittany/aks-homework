@@ -1,0 +1,12 @@
+{
+  "name": "bitcoin-tracker",
+  "version": "1.0.0",
+  "description": "Bitcoin price tracker for Service A",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "dependencies": {
+    "express": "^4.18.2"
+  }
+}
