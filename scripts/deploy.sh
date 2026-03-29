@@ -7,8 +7,7 @@ RESOURCE_GROUP="aks-homework-rg"
 CLUSTER_NAME="aks-homework-cluster"
 LOCATION="eastus"
 NODE_VM_SIZE="Standard_DC2as_v5"
-NSG_NAME="aks-agentpool-20679334-nsg"
-MC_RESOURCE_GROUP="MC_aks-homework-rg_aks-homework-cluster_eastus"
+MC_RESOURCE_GROUP="MC_${RESOURCE_GROUP}_${CLUSTER_NAME}_${LOCATION}"
 
 # 1. Create Resource Group
 echo "Creating Resource Group..."
@@ -34,7 +33,14 @@ az aks create \
 echo "Fetching credentials..."
 az aks get-credentials --resource-group $RESOURCE_GROUP --name $CLUSTER_NAME
 
-# 5. Install NGINX Ingress Controller
+# 5. Dynamically get NSG name (must be after cluster creation)
+echo "Detecting NSG name..."
+NSG_NAME=$(az network nsg list \
+  --resource-group $MC_RESOURCE_GROUP \
+  --query "[0].name" -o tsv)
+echo "Using NSG: $NSG_NAME"
+
+# 6. Install NGINX Ingress Controller
 echo "Installing NGINX Ingress Controller..."
 helm repo add ingress-nginx https://kubernetes.github.io/ingress-nginx
 helm repo update
@@ -42,14 +48,14 @@ helm install ingress-nginx ingress-nginx/ingress-nginx \
   --namespace ingress-nginx \
   --create-namespace
 
-# 6. Wait for ingress controller to be ready
+# 7. Wait for ingress controller to be ready
 echo "Waiting for ingress controller..."
 kubectl wait --namespace ingress-nginx \
   --for=condition=ready pod \
   --selector=app.kubernetes.io/component=controller \
   --timeout=120s
 
-# 7. Fix Azure LB health probe
+# 8. Fix Azure LB health probe
 echo "Configuring Azure Load Balancer health probe..."
 kubectl annotate service ingress-nginx-controller -n ingress-nginx \
   "service.beta.kubernetes.io/azure-load-balancer-health-probe-request-path=/healthz" \
@@ -58,7 +64,7 @@ kubectl patch service ingress-nginx-controller -n ingress-nginx \
   --type merge \
   -p '{"spec":{"externalTrafficPolicy":"Local"}}'
 
-# 8. Open NSG ports
+# 9. Open NSG ports
 echo "Configuring NSG rules..."
 az network nsg rule create \
   --resource-group $MC_RESOURCE_GROUP \
@@ -91,11 +97,11 @@ az network nsg rule create \
   --access Allow \
   --direction Inbound
 
-# 9. Create production namespace
+# 10. Create production namespace
 echo "Creating production namespace..."
 kubectl create namespace production
 
-# 10. Apply all manifests
+# 11. Apply all manifests
 echo "Deploying services..."
 kubectl apply -f ../k8s/service-a-deployment.yaml
 kubectl apply -f ../k8s/service-a-service.yaml
